@@ -152,7 +152,7 @@ object Vault {
         return emptyList()
     }
 
-    private fun setItems(l: List<Entry>) {
+    private fun commitItems(l: List<Entry>) {
         items = l
         saveIndex()
     }
@@ -272,7 +272,7 @@ object Vault {
 
             thumbName = makeThumb(uri, mime, id, key)
             val e = Entry(id, name, mime, total, System.currentTimeMillis(), parent, false, key, thumbName)
-            synchronized(this) { setItems(items + e) }
+            synchronized(this) { commitItems(items + e) }
             return true
         } catch (t: Throwable) {
             f.delete()
@@ -407,11 +407,11 @@ object Vault {
 
     fun createFolder(name: String, parent: String) {
         val e = Entry(newId(), name, "", 0, System.currentTimeMillis(), parent, true, null, null)
-        synchronized(this) { setItems(items + e) }
+        synchronized(this) { commitItems(items + e) }
     }
 
     fun rename(id: String, name: String) {
-        synchronized(this) { setItems(items.map { if (it.id == id) it.edit(name = name) else it }) }
+        synchronized(this) { commitItems(items.map { if (it.id == id) it.edit(name = name) else it }) }
     }
 
     fun withDescendants(ids: Set<String>): Set<String> {
@@ -426,14 +426,14 @@ object Vault {
 
     fun move(ids: Set<String>, newParent: String) {
         if (newParent in withDescendants(ids)) return
-        synchronized(this) { setItems(items.map { if (it.id in ids) it.edit(parent = newParent) else it }) }
+        synchronized(this) { commitItems(items.map { if (it.id in ids) it.edit(parent = newParent) else it }) }
     }
 
     fun delete(ids: Set<String>) {
         val all = withDescendants(ids)
         val targets = items.filter { it.id in all }
         synchronized(this) {
-            setItems(items.filter { it.id !in all })
+            commitItems(items.filter { it.id !in all })
             saveIndex() // 2e ecriture : la sauvegarde "i.b" ne contient plus les cles supprimees
         }
         // Le contenu est chiffre et sa cle n'existe plus : effacement cryptographique.
@@ -535,7 +535,7 @@ object Vault {
                     val have = items.map { it.id }.toSet()
                     val add = incoming.filter { it.id !in have }
                     added = add.size
-                    setItems(items + add)
+                    commitItems(items + add)
                 }
             }
             return added
